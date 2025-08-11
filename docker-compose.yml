@@ -1,0 +1,64 @@
+version: "3.9"
+
+services:
+  app:
+    image: eclipse-temurin:21-jdk
+    container_name: kithub-app
+    working_dir: /workspace
+    volumes:
+      - ./:/workspace
+      - gradle-cache:/root/.gradle
+    command: ./gradlew bootRun --no-daemon
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/kit_biblio
+      SPRING_DATASOURCE_USERNAME: kithub_admin
+      SPRING_DATASOURCE_PASSWORD: kitpass
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_THYMELEAF_CACHE: "false"
+      SPRING_DEVTOOLS_RESTART_ENABLED: "true"
+      TZ: Asia/Tokyo
+    ports:
+      - "8080:8080"
+    depends_on:
+      - db
+
+  db:
+    image: postgres:16-alpine
+    container_name: kithub-db
+    environment:
+      POSTGRES_DB: kit_biblio
+      POSTGRES_USER: kithub_admin
+      POSTGRES_PASSWORD: kitpass
+      TZ: Asia/Tokyo
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "kithub_admin"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    container_name: kithub-mailhog
+    ports:
+      - "8025:8025"   # Web UI
+      - "1025:1025"   # SMTP
+    environment:
+      TZ: Asia/Tokyo
+    # Spring Mail 設定例:
+    # spring.mail.host=mailhog
+    # spring.mail.port=1025
+
+volumes:
+  db-data:
+  gradle-cache:
+
+# 使い方:
+# 1. 初回: docker compose up --build
+# 2. ソース変更で devtools が自動リスタート (IDE が自動コンパイルするか、手動で ./gradlew classes 実行)
+# 3. テンプレート(Thymeleaf)はキャッシュ無効化で即時反映
+# 4. 本番用は既存 Dockerfile のマルチステージで jar 化して別 compose 定義を作成
